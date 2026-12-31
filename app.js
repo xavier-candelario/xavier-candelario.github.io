@@ -8,23 +8,7 @@ const menuToggle = $('#menu-toggle');
 const projectToggle = $('#project-toggle');
 
 function artwork(i) {
-  const colors = ['#3ce4c6','#ff9376','#c2b0ff','#efb35b','#ff9aa8','#c3ee7e','#73c8ff'];
-  const color = colors[i];
-  const shapes = Array.from({length: 26}, (_, n) => {
-    const x = 5 + n * 6.2;
-    const h = 3 + 35 * Math.abs(Math.sin(n * .61)) * Math.sin(n * .125);
-    return [
-      `<path d="M${x} ${50-h}v${2*h}" stroke-width="2.5"/>`,
-      `<rect x="${n*6-35}" y="${10+12*Math.sin(n*.3)}" width="60" height="60" rx="8" transform="rotate(${n*3} 80 50)"/>`,
-      `<ellipse cx="80" cy="50" rx="16" ry="46" transform="rotate(${n*7} 80 50)"/>`,
-      `<path d="M${x} 105V${84-n*2-14*Math.cos(n*.38)}l5 -4v94"/>`,
-      `<circle cx="${65+n*1.4}" cy="50" r="${n*2.3}"/>`,
-      `<path d="M${-90+n*7} 100l54 -82 42 63 45 -70 60 89"/>`,
-      `<path d="M0 ${62+n*2}C60 ${-24+n*4} 80 ${121-n} 170 ${-50+n*3}"/>`
-    ][i];
-  }).join('');
-  return `<span class="art" aria-hidden="true" style="background:radial-gradient(ellipse at bottom,${color}35,#141416)">
-    <svg viewBox="0 0 160 97" preserveAspectRatio="xMidYMid slice"><g stroke="${color}" stroke-width=".85" fill="none">${shapes}</g></svg></span>`;
+  return `<span class="art" aria-hidden="true"><canvas data-cover="${i}"></canvas></span>`;
 }
 
 menu.innerHTML = `<a href="#projects">All projects ${icon('down')}</a>` +
@@ -32,8 +16,9 @@ menu.innerHTML = `<a href="#projects">All projects ${icon('down')}</a>` +
 $('#project-list').innerHTML = projects.map((p,i) => `
   <a class="row" href="${projectURL(p)}" data-group="${p.group}">
     ${artwork(i)}
-    <div><h3>${p.title}</h3><p>${p.summary}</p></div>
-    <span class="eyebrow">${p.group}</span>${icon('diagonal')}
+    <span class="eyebrow">0${i+1} &nbsp; / &nbsp; ${p.group}</span>
+    <div class="card-heading"><h3>${p.title}</h3>${icon('diagonal')}</div>
+    <p>${p.summary}</p>
   </a>`).join('');
 
 $('.filters').addEventListener('click', event => {
@@ -43,6 +28,8 @@ $('.filters').addEventListener('click', event => {
   for (const row of $('#project-list').children) {
     row.hidden = selected.textContent !== 'All' && selected.textContent !== row.dataset.group;
   }
+  $('#project-list').classList.toggle('pair',document.querySelectorAll('.row:not([hidden])').length===2);
+  $('#project-list').classList.toggle('filtered',selected.textContent!=='All');
 });
 
 function toggleNav(open) {
@@ -79,19 +66,68 @@ document.addEventListener('keydown', event => {
 const positions = [[384,219],[594,173],[747,168],[858,121],[1094,74],[1216,74],[1405,34]];
 const points = $('#points');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-const milestones = [
-  { point: 0, text: 'Personal growth' },
-  { point: 2, text: 'Experience' },
-  { point: 4, text: 'Project experience' }
-];
+const milestones = ['Personal growth', 'Experience', 'Project experience'];
 const curve = $('.curve');
-const pulse = $('.curve path').cloneNode();
-pulse.setAttribute('pathLength','1000');
-pulse.classList.add('pulse');
-$('.curve svg').append(pulse);
-let milestone = 0;
-let labelTimer;
+const route = $('.curve path');
+const length = route.getTotalLength();
+const trail = route.cloneNode();
+trail.classList.add('trail');
+trail.setAttribute('pathLength','1000');
+route.after(trail);
+const marker = document.createElement('div');
+marker.setAttribute('aria-hidden', 'true');
+marker.className = 'tracker';
+marker.innerHTML = '<span class="milestone"></span>';
+curve.append(marker);
+const caption = marker.firstElementChild;
+let cycleTime = 0;
+let previousTime = 0;
+let graphFrame;
 let graphVisible = true;
+let curveWidth, curveLeft, viewportWidth, captionWidth;
+function measureGraph() {
+  const rect = curve.getBoundingClientRect();
+  curveWidth = rect.width;
+  curveLeft = rect.left;
+  viewportWidth = document.documentElement.clientWidth;
+  captionWidth = caption.offsetWidth;
+}
+const graphSize = new ResizeObserver(() => {
+  measureGraph();
+  placeTracker();
+});
+graphSize.observe(curve);
+document.fonts.ready.then(measureGraph);
+measureGraph();
+
+// A single distance drives both the moving highlight and its caption.
+function placeTracker() {
+  const progress = cycleTime / 9900;
+  const distance = .273 + progress * .727;
+  const { x,y } = route.getPointAtLength(length * distance);
+  const step = Math.floor(progress * milestones.length);
+  if (caption.textContent !== milestones[step]) {
+    caption.textContent = milestones[step];
+    captionWidth = caption.offsetWidth;
+  }
+  const center = curveLeft + x/1440 * curveWidth;
+  const offset = Math.max(12-center, Math.min(-captionWidth/2,viewportWidth-12-center-captionWidth));
+  marker.style.left = x/14.4 + '%';
+  marker.style.top = y/3 + '%';
+  marker.style.setProperty('--offset',offset+'px');
+  marker.classList.toggle('above',step>0);
+  trail.style.strokeDashoffset = 48 - distance * 1000;
+  const phase = progress*milestones.length % 1;
+  caption.style.opacity = reducedMotion.matches ? 1 : Math.min(1,phase*10,(1-phase)*10);
+  marker.style.opacity = reducedMotion.matches ? 1 : Math.min(1,progress*26,(1-progress)*26);
+  trail.style.opacity = marker.style.opacity;
+}
+function travel(now) {
+  if (previousTime) cycleTime = (cycleTime + Math.min(now-previousTime,100)) % 9900;
+  previousTime = now;
+  placeTracker();
+  graphFrame = requestAnimationFrame(travel);
+}
 let hoveredPoint = null;
 positions.forEach(([x,y],i) => {
   const p = projects[projects.length - 1 - i];
@@ -113,29 +149,17 @@ positions.forEach(([x,y],i) => {
   points.append(link);
 });
 function updateGraph() {
-  clearTimeout(labelTimer);
-  const paused = !graphVisible || document.hidden || detail.open || film.open;
+  cancelAnimationFrame(graphFrame);
+  previousTime = 0;
   const selected = hoveredPoint || points.querySelector(':focus');
-  curve.classList.toggle('paused', paused || Boolean(selected));
-  if (paused) return;
-  const step = milestones[milestone];
-  const link = selected || points.children[step.point];
   points.querySelector('.active')?.classList.remove('active');
-  points.querySelector('.milestone')?.remove();
-  if (!selected) {
-    const label = document.createElement('span');
-    label.className = 'tip milestone';
-    label.setAttribute('aria-hidden','true');
-    label.textContent = step.text;
-    link.append(label);
-    if (!reducedMotion.matches) {
-      labelTimer = setTimeout(() => {
-        milestone = (milestone + 1) % milestones.length;
-        updateGraph();
-      }, 3300);
-    }
-  }
-  link.classList.add('active');
+  selected?.classList.add('active');
+  marker.style.visibility = selected ? 'hidden' : 'visible';
+  trail.style.visibility = marker.style.visibility;
+  if (reducedMotion.matches) cycleTime = 0;
+  placeTracker();
+  if (selected || !graphVisible || document.hidden || detail.open || film.open || reducedMotion.matches) return;
+  graphFrame = requestAnimationFrame(travel);
 }
 new IntersectionObserver(([entry]) => {
   graphVisible = entry.isIntersecting;
