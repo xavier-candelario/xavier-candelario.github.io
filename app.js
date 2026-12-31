@@ -13,12 +13,16 @@ function artwork(i) {
 
 menu.innerHTML = `<a href="#projects">All projects ${icon('down')}</a>` +
   projects.map(p => `<a href="${projectURL(p)}">${p.short} ${icon('diagonal')}</a>`).join('');
-$('#project-list').innerHTML = projects.map((p,i) => `
-  <a class="row" href="${projectURL(p)}" data-group="${p.group}">
-    ${artwork(i)}
-    <span class="eyebrow">0${i+1} &nbsp; / &nbsp; ${p.group}</span>
-    <div class="card-heading"><h3>${p.title}</h3>${icon('diagonal')}</div>
-    <p>${p.summary}</p>
+// Keep the featured project first in navigation, but close the grid with it.
+const gridProjects = [...projects.slice(1), projects[0]];
+$('#project-list').innerHTML = gridProjects.map((p,i) => `
+  <a class="row${p === projects[0] ? ' spotlight' : ''}" href="${projectURL(p)}" data-group="${p.group}">
+    ${artwork(projects.indexOf(p))}
+    <div>
+      <span class="eyebrow">0${i+1} &nbsp; / &nbsp; ${p.group}${p === projects[0] ? ' · Personal project' : ''}</span>
+      <div class="card-heading"><h3>${p.title}</h3>${icon('diagonal')}</div>
+      <p>${p.summary}</p>
+    </div>
   </a>`).join('');
 
 $('.filters').addEventListener('click', event => {
