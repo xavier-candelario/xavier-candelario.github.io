@@ -148,14 +148,16 @@ const prepareCovers = new IntersectionObserver(entries=>{
 },{rootMargin:'240px 0px'});
 covers.forEach(canvas=>prepareCovers.observe(canvas));
 
-// One viewport-wide character field. The cards stay in place and interactive
-// under the translucent layer, including while the page is still scrolling.
+// Anchor the character field to the cards, leaving the header and filters clear.
 function revealProjects() {
+  const stage = $('.project-stage');
+  const grid = stage.getBoundingClientRect();
+  const duration = 4200;
   const overlay = document.createElement('canvas');
   overlay.className='falling-type';
   overlay.setAttribute('aria-hidden','true');
-  const w=document.documentElement.clientWidth, h=innerHeight;
-  const dpr=Math.min(devicePixelRatio,2);
+  const w=grid.width, h=grid.height;
+  const dpr=Math.min(devicePixelRatio,2,4096/Math.max(w,h));
   overlay.width=Math.round(w*dpr);
   overlay.height=Math.round(h*dpr);
   const ctx=overlay.getContext('2d');
@@ -180,58 +182,53 @@ function revealProjects() {
     font.fillText(glyphs[i],(i+.5)*gw,gh*.5);
   }
 
-  // Sample all visible images into one low-resolution map. As the user
-  // scrolls, the brighter characters follow the artwork until gravity takes over.
+  // The artwork and overlay scroll together, so sample once in grid coordinates.
   const sample=document.createElement('canvas');
   sample.width=columns;
   sample.height=rows;
   const sampler=sample.getContext('2d',{willReadFrequently:true});
   sampler.imageSmoothingQuality='high';
-  let bounds=[], pixels, lastScroll;
-  function sampleProjects(){
-    lastScroll=scrollY;
-    sampler.clearRect(0,0,columns,rows);
-    bounds=[];
-    for(const cover of covers) {
-      const box=cover.getBoundingClientRect();
-      if(!box.width || box.bottom<=0 || box.top>=h) continue;
-      drawCover(cover);
-      bounds.push(box);
-      sampler.drawImage(cover,box.left/dx,box.top/dy,box.width/dx,box.height/dy);
-    }
-    pixels=sampler.getImageData(0,0,columns,rows).data;
+  const bounds=[];
+  for(const cover of covers) {
+    const box=cover.parentElement.getBoundingClientRect();
+    if(!box.width) continue;
+    drawCover(cover);
+    const left=box.left-grid.left, top=box.top-grid.top;
+    bounds.push({left,top,width:box.width,height:box.height});
+    sampler.drawImage(cover,left/dx,top/dy,box.width/dx,box.height/dy);
   }
+  const pixels=sampler.getImageData(0,0,columns,rows).data;
 
   const letters=[];
   for(let col=0;col<columns;col++){
-    const release=900+Math.random()*300+100*Math.sin(col*.23);
+    const release=.41+Math.random()*.14+.045*Math.sin(col*.23);
     for(let row=0;row<rows;row++){
       const x=col*dx,y=row*dy;
       letters.push({
         x,y, pixel:(row*columns+col)*4, seed:Math.random(),
-        start:Math.random()*180+125*y/h,
-        release:release+Math.random()*190,
-        drift:Math.random()*18-9, speed:h*(.85+Math.random()*.65)
+        start:Math.random()*.08+.06*y/h,
+        release:release+Math.random()*.085,
+        drift:Math.random()*18-9, speed:Math.min(h,innerHeight)*(.85+Math.random()*.65)
       });
     }
   }
 
-  document.body.append(overlay);
+  stage.append(overlay);
   let start, last=-100;
   function frame(time) {
     start ??= time;
-    const t=time-start;
-    const grid=$('#project-list').getBoundingClientRect();
-    if(t>=2180 || reducedMotion.matches || document.hidden || detail.open || film.open ||
-       grid.top>innerHeight*.88 || grid.bottom<0 || Math.abs(w-document.documentElement.clientWidth)>20) {
+    const progress=(time-start)/duration;
+    const rect=stage.getBoundingClientRect();
+    if(progress>=1 || reducedMotion.matches || document.hidden || detail.open || film.open ||
+       rect.top>innerHeight || rect.bottom<0 || Math.abs(w-rect.width)>1 || Math.abs(h-rect.height)>1) {
       overlay.remove();
       return;
     }
     requestAnimationFrame(frame);
-    if(t-last<30 || (last>=480 && t<800 && lastScroll===scrollY)) return;
-    last=t;
-    if(lastScroll!==scrollY && t<950) sampleProjects();
-    const veil=clamp(t/230)*clamp((1710-t)/560);
+    // Hold the settled characters briefly before the first columns drop.
+    if(time-last<30 || (last-start>=duration*.22 && progress<.36)) return;
+    last=time;
+    const veil=clamp(progress/.105)*clamp((.79-progress)/.26);
     ctx.clearRect(0,0,w,h);
     ctx.globalAlpha=.86*veil;
     ctx.fillStyle='#0d1012';
@@ -240,25 +237,23 @@ function revealProjects() {
     ctx.strokeStyle='#89c8bc';
     for(const box of bounds){
       ctx.beginPath();
-      ctx.roundRect(box.left+.5,box.top+lastScroll-scrollY+.5,box.width-1,box.height-1,12);
+      ctx.roundRect(box.left+.5,box.top+.5,box.width-1,box.height-1,12);
       ctx.stroke();
     }
     for(const p of letters) {
-      if(t<p.start) continue;
-      const fall=Math.max(0,(t-p.release)/710);
+      if(progress<p.start) continue;
+      const fall=Math.max(0,(progress-p.release)/.31);
       const y=p.y+p.speed*fall*fall;
       if(y>h) continue;
       const k=p.pixel;
       const light=clamp((Math.max(pixels[k],pixels[k+1],pixels[k+2])-20)/122);
       const tone=clamp(.04+p.seed*.32+light*.84);
-      const changing=t-p.start<165 || fall>0;
+      const changing=progress-p.start<.075 || fall>0;
       const char=changing ? Math.floor(Math.random()*glyphs.length) : Math.floor(tone*(glyphs.length-1));
-      ctx.globalAlpha=clamp(.11+tone*.9)*clamp((t-p.start)/90)*clamp((1.03-fall)*2.5);
+      ctx.globalAlpha=clamp(.11+tone*.9)*clamp((progress-p.start)/.04)*clamp((1.03-fall)*2.5);
       ctx.drawImage(atlas,char*gw,0,gw,gh,p.x+p.drift*fall,y,dx,dy);
     }
   }
-  // Start the animation clock only after the initial artwork has been sampled.
-  sampleProjects();
   requestAnimationFrame(frame);
 }
 
