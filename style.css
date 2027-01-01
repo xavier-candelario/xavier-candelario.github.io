@@ -243,35 +243,11 @@ h1::selection{background:#1a866d;color:white}
 .title-slot{width:fit-content;z-index:1}
 #work{position:relative;pointer-events:none}
 #work .filters,#project-list{pointer-events:auto}
-/* The document owns scrolling. Only the heading and the logo layer animate.
-   Browsers without scroll timelines keep the title centered in the orbit. */
-#projects-title{transform:var(--centered)}
-@supports (animation-timeline: --intro) and (animation-range:exit-crossing 0% exit-crossing 100%) and (timeline-scope: --intro){
-  @media(prefers-reduced-motion:no-preference){
-    #projects{timeline-scope:--intro}
-    .project-intro{view-timeline:--intro block}
-    #projects-title{
-      animation:dock-title auto cubic-bezier(.33,.33,.66,1) both;
-      animation-timeline:--intro;
-      animation-range:exit-crossing 0% exit-crossing 100%;
-    }
-    .orbit{
-      animation:leave-orbit auto ease-out both;
-      animation-timeline:--intro;
-      animation-range:exit-crossing 0% exit-crossing 62%;
-    }
-    .to-grid{
-      animation:leave-orbit auto ease-out both;
-      animation-timeline:--intro;
-      animation-range:exit-crossing 0% exit-crossing 10%;
-    }
-  }
+#work.awaiting-grid .filters,#work.awaiting-grid #project-list{pointer-events:none}
+.orbit-veil{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(transparent,var(--ivory) 19%);
 }
-@keyframes dock-title{
-  from{transform:var(--centered)}
-  to{transform:translate3d(0,0,0) scale(1)}
-}
-@keyframes leave-orbit{from{opacity:1}to{opacity:0;visibility:hidden}}
 @media(max-width:740px){
   /* Keep the soft inner ring without repainting a full overlay on phones. */
   .floating-tools:after{display:none}

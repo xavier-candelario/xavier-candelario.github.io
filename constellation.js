@@ -3,7 +3,10 @@
 const field = document.querySelector('.floating-tools');
 const intro = document.querySelector('.project-intro');
 const orbit = document.querySelector('.orbit');
+const veil = document.querySelector('.orbit-veil');
 const title = document.querySelector('#projects-title');
+const arrow = document.querySelector('.to-grid');
+const work = document.querySelector('#work');
 
 // Accessible name, local SVG, relative size, tile treatment.
 const rings = [
@@ -103,40 +106,101 @@ function rotate(active){
   for(const animation of orbits) active ? animation.play() : animation.pause();
 }
 
-// Layout changes update the endpoints once. CSS interpolates these on the
-// scroll timeline without a second frame loop or moving the card grid.
+// Derive each part of the transition from the current scroll position. The
+// document and its anchors keep their native scroll position throughout.
+const filters=work.querySelector('.filters');
+const grid=work.querySelector('#project-list');
+const clamp=value=>Math.min(1,Math.max(0,value));
+function fade(value){
+  const t=clamp(value);
+  return t*t*(3-2*t);
+}
+const translate=y=>y ? 'translate3d(0,'+y+'px,0)' : 'none';
+let start,slotX,slotY,magnify,lastDistance,frame=0,dirty=true;
+
 function measure(){
   const box=intro.getBoundingClientRect();
   const slot=title.parentElement.getBoundingClientRect();
-  const dx=box.left+box.width/2-slot.left-slot.width/2;
-  const dy=box.top+box.height/2-slot.top-slot.height/2;
-  const scale=Math.min(box.width*(box.height>=box.width ? .71 : .43)/slot.width,box.height*.2/slot.height);
-  title.style.setProperty('--centered','translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')');
   if(width!==box.width || height!==box.height){
     width=box.width;
     height=box.height;
     buildOrbits();
   }
+  start=box.top+scrollY;
+  slotX=slot.left+slot.width/2;
+  slotY=slot.top+slot.height/2-box.bottom;
+  magnify=Math.min(width*(height>=width ? .71 : .43)/slot.width,height*.20/slot.height);
+  dirty=false;
 }
-let inView=false;
-function syncMotion(){
-  rotate(ready && inView && !reducedMotion.matches && !document.hidden && !detail.open && !film.open);
+
+function render(distance){
+  const travel=distance/height;
+  const t=clamp(travel);
+  const focus=1-fade((t-.025)/.895);
+  const exit=fade(t/.59);
+  const reveal=fade((t-.26)/.51);
+  const rest=reducedMotion.matches;
+
+  // Match the speed of the page at the grid and gently slow into the
+  // centered title on approach. Both curves meet at the same velocity.
+  const approach=travel<0 ? .82*travel*clamp(1+travel/.32)**2 : 0;
+  const bend=height*(approach+.82*t*(1-t)**2);
+  const origin=-height/2-slotY;
+  const dy=rest ? origin*focus : origin*(1-fade(t))+bend;
+  const dx=(width/2-slotX)*focus;
+  const scale=1+(magnify-1)*focus;
+  title.style.transform=travel>=1 ? 'none' :
+    'translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')';
+
+  // Move the glass, logos and arrow together. Let the cards come up with
+  // the document so they never race past the title on a fast scroll.
+  const spread=rest ? 1 : 1+.095*exit-.045*fade(-travel);
+  field.style.transform='scale('+spread+')';
+  orbit.style.transform=translate(dy-origin);
+  // Feather away the bottom of the carousel before cards reach it.
+  const edge=height/2-dy+height*(.24*(1-fade(t/.32))-.04);
+  veil.style.transform=translate(edge-height*.19);
+  orbit.style.opacity=1-exit;
+  arrow.style.opacity=1-fade(t/.27);
+  arrow.style.visibility=t>=.27?'hidden':'visible';
+  filters.style.opacity=grid.style.opacity=reveal;
+  work.classList.toggle('awaiting-grid',reveal===0);
 }
-const projectResize=new ResizeObserver(measure);
+
+// Use the browser's scroll position directly. A second spring would make
+// the heading and cards catch up after a quick swipe or a reversal.
+function update(){
+  frame=0;
+  const resized=dirty;
+  if(resized) measure();
+  const distance=scrollY-start;
+  if(resized || distance!==lastDistance) render(distance);
+  lastDistance=distance;
+  rotate(ready && !document.hidden && !detail.open && !film.open &&
+    !reducedMotion.matches && distance>-innerHeight && distance<height*.59);
+}
+function queueProjects(){
+  if(!frame) frame=requestAnimationFrame(update);
+}
+function refresh(){
+  dirty=true;
+  queueProjects();
+}
+work.addEventListener('focusin',()=>{
+  if(work.classList.contains('awaiting-grid')) work.scrollIntoView({behavior:'instant'});
+});
+reducedMotion.addEventListener('change',refresh);
+window.addEventListener('scroll',queueProjects,{passive:true});
+document.addEventListener('visibilitychange',refresh);
+const projectResize=new ResizeObserver(refresh);
 projectResize.observe(intro);
-projectResize.observe(title.parentElement);
+projectResize.observe(document.querySelector('.landing'));
 projectResize.observe(document.querySelector('.section-head'));
-new IntersectionObserver(([entry])=>{
-  inView=entry.isIntersecting;
-  syncMotion();
-}).observe(orbit);
-const modalState=new MutationObserver(syncMotion);
+projectResize.observe(title.parentElement);
+const modalState=new MutationObserver(refresh);
 for(const dialog of [detail,film]) modalState.observe(dialog,{attributeFilter:['open']});
-reducedMotion.addEventListener('change',syncMotion);
-document.addEventListener('visibilitychange',syncMotion);
-measure();
 if(directEntry){
-  const target=location.hash==='#work' ? document.querySelector('#work') : intro;
+  const target=location.hash==='#work' ? work : intro;
   target.scrollIntoView({behavior:'instant'});
   // Let the initial layout and raster work settle before starting the clock.
   Promise.allSettled([document.fonts.ready,atlas.decode()])
@@ -148,10 +212,11 @@ if(directEntry){
         last=now;
         if(stable<4 && now<deadline) return requestAnimationFrame(begin);
         ready=true;
-        syncMotion();
+        queueProjects();
       }
       requestAnimationFrame(begin);
     });
   requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.remove('direct-entry')));
 }
+update();
 })();
