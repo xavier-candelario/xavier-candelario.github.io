@@ -197,9 +197,9 @@ h1::selection{background:#1a866d;color:white}
   --scene:max(320px,100svh);
   background:var(--ivory);
 }
-.project-intro{height:calc(var(--scene)*.8);position:relative}
+.project-intro{height:var(--scene);position:relative}
 .orbit{
-  position:absolute;inset:0 0 auto;height:var(--scene);overflow:hidden;
+  position:absolute;inset:0;
 }
 .orbit:before{
   content:"";position:absolute;inset:0;pointer-events:none;
@@ -209,7 +209,6 @@ h1::selection{background:#1a866d;color:white}
 }
 .floating-tools{
   position:absolute;inset:0;list-style:none;padding:0;pointer-events:none;
-  transform:translateY(var(--lift,0px)) scale(var(--spread,1));opacity:var(--reveal,1);
 }
 .satellite{
   position:absolute;left:50%;top:50%;display:grid;place-items:center;
@@ -246,7 +245,8 @@ h1::selection{background:#1a866d;color:white}
 #projects-title{white-space:nowrap;letter-spacing:-.059em;font-weight:565;pointer-events:none}
 .title-slot{width:fit-content;z-index:1}
 #work{position:relative;pointer-events:none}
-#work .filters,#project-list{pointer-events:var(--access,auto);opacity:var(--cards,1);transform:translateY(var(--rise,0px))}
+#work .filters,#project-list{pointer-events:auto}
+#work.awaiting-grid .filters,#work.awaiting-grid #project-list{pointer-events:none}
 @media(max-aspect-ratio:1/1){
   .satellite{font-size:clamp(32px,min(11.7vw,8svh),106px)}
   .satellite.wide{width:1.18em}

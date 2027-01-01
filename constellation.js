@@ -61,7 +61,7 @@ const tiles=rings.flatMap(({period,offset,logos},ring)=>logos.map(([name,art,siz
   return {tile,ring,size,seed,period,angle:offset+i*turn/logos.length+.055*Math.sin(seed)};
 }));
 
-let width,height,elapsed=0,previous=0,orbitFrame=0;
+let width,height,elapsed=0,spread=1,gridEdge=1;
 function drawOrbits(){
   const portrait=height>=width;
   const paths=portrait ? [[.421,.422],[.274,.294],[.136,.183]] : [[.443,.408],[.31,.263],[.19,.137]];
@@ -79,76 +79,116 @@ function drawOrbits(){
     const depth=1+.09*Math.sin(a)+.055*wobble;
     const scale=size*depth;
     const tilt=14*Math.sin(seed+phase)+5*Math.cos(a);
-    const dx=x*width*(1+.032*wobble);
-    const dy=y*height*(1+.036*wobble);
+    const dx=x*width*spread*(1+.032*wobble);
+    const dy=y*height*spread*(1+.036*wobble);
+    // Fade the lower arc just before the filters and cards reach it.
+    const opacity=fade((gridEdge-dy/height)/.19);
+    if(tile.style.opacity!==String(opacity)) tile.style.opacity=opacity;
     tile.style.transform='translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) rotate('+tilt+'deg) scale('+scale+')';
   }
 }
-function spin(now){
-  if(previous) elapsed+=Math.min(80,now-previous)/1000;
-  previous=now;
-  drawOrbits();
-  orbitFrame=requestAnimationFrame(spin);
+// Derive each part of the transition from one eased scroll position. The
+// document and its anchors keep their native scroll position throughout.
+const filters=work.querySelector('.filters');
+const grid=work.querySelector('#project-list');
+const touch=matchMedia('(pointer: coarse)');
+const clamp=value=>Math.min(1,Math.max(0,value));
+function fade(value){
+  const t=clamp(value);
+  return t*t*(3-2*t);
 }
-function setSpinning(active){
-  if(active && !orbitFrame) orbitFrame=requestAnimationFrame(spin);
-  if(!active && orbitFrame){
-    cancelAnimationFrame(orbitFrame);
-    previous=orbitFrame=0;
-  }
+const translate=y=>y ? 'translate3d(0,'+y+'px,0)' : 'none';
+let start,slotX,slotY,magnify,position,lastDistance,previous=0,frame=0,dirty=true;
+
+function measure(){
+  const box=intro.getBoundingClientRect();
+  const slot=title.parentElement.getBoundingClientRect();
+  width=box.width;
+  height=box.height;
+  start=box.top+scrollY;
+  slotX=slot.left+slot.width/2;
+  slotY=slot.top+slot.height/2-box.bottom;
+  magnify=Math.min(width*(height>=width ? .71 : .43)/slot.width,height*.20/slot.height);
+  dirty=false;
 }
 
-// The same heading moves from the middle of the introduction to its natural
-// place above the grid. Scroll controls the transition in both directions.
-const clampUnit=value=>Math.min(1,Math.max(0,value));
-const ease=value=>value*value*(3-2*value);
-let scrollFrame;
-function positionProjects(){
-  scrollFrame=0;
-  const box=intro.getBoundingClientRect();
-  const sceneHeight=orbit.offsetHeight;
-  if(width!==box.width || height!==sceneHeight){
-    width=box.width;
-    height=sceneHeight;
-    drawOrbits();
-  }
-  const slot=title.parentElement.getBoundingClientRect();
-  const travel=clampUnit(-box.top/box.height);
-  const focus=1-ease(clampUnit(travel/.93));
-  const showGrid=ease(clampUnit((travel-.12)/.48));
-  const exit=ease(clampUnit(travel/.46));
-  const entrance=1-ease(clampUnit((innerHeight-box.top)/(height*.84)));
+function render(distance){
+  const travel=position/height;
+  const t=clamp(travel);
+  const focus=1-fade((t-.025)/.895);
+  const exit=fade(t/.59);
+  const reveal=fade((t-.26)/.51);
+  const offset=distance-position;
   const rest=reducedMotion.matches;
-  const centerY=box.top+height/2+(rest?0:travel*box.height*.60);
-  const magnify=Math.min(width*(height>=width ? .71 : .43)/slot.width,height*.20/slot.height);
+
+  // Match the speed of the page at the grid and gently slow into the
+  // centered title on approach. Both curves meet at the same velocity.
+  const approach=travel<0 ? .82*travel*clamp(1+travel/.32)**2 : 0;
+  const bend=height*(approach+.82*t*(1-t)**2);
+  const origin=-height/2-slotY;
+  const dy=rest ? origin*focus : origin*(1-fade(t))+bend;
+  const dx=(width/2-slotX)*focus;
   const scale=1+(magnify-1)*focus;
-  const dx=(width/2-slot.left-slot.width/2)*focus;
-  const dy=(centerY-slot.top-slot.height/2)*focus;
-  title.style.transform=focus===0?'none':'translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')';
-  field.style.setProperty('--spread',rest?1:1+exit*.38-entrance*.10);
-  field.style.setProperty('--reveal',1-exit);
-  field.style.setProperty('--lift',rest?'0px':travel*box.height*.65+'px');
-  arrow.style.opacity=1-ease(clampUnit(travel/.24));
-  arrow.style.visibility=travel>=.24?'hidden':'visible';
-  work.style.setProperty('--cards',showGrid);
-  work.style.setProperty('--access',showGrid>0 ? 'auto' : 'none');
-  work.style.setProperty('--rise',rest?'0px':(1-showGrid)*height*.19+'px');
-  setSpinning(!rest && box.top<innerHeight && exit<1 && !document.hidden && !detail.open && !film.open);
+  title.style.transform=travel>=1 && !offset ? 'none' :
+    'translate3d('+dx+'px,'+(dy+offset)+'px,0) scale('+scale+')';
+
+  // Move the glass, logos and arrow together. Let the cards come up with
+  // the document so they never race past the title on a fast scroll.
+  spread=rest ? 1 : 1+.125*exit-.06*fade(-travel);
+  gridEdge=rest ? 1 : -dy/height+.22*(1-fade(t/.32))-.04;
+  orbit.style.transform=translate(dy-origin+offset);
+  orbit.style.opacity=1-exit;
+  arrow.style.opacity=1-fade(t/.27);
+  arrow.style.visibility=t>=.27?'hidden':'visible';
+  filters.style.opacity=grid.style.opacity=reveal;
+  filters.style.transform=grid.style.transform=translate(offset);
+  work.classList.toggle('awaiting-grid',reveal===0);
+}
+
+function update(now){
+  frame=0;
+  const resized=dirty;
+  if(resized) measure();
+  const distance=scrollY-start;
+  const dt=previous ? Math.min(now-previous,80) : 16;
+  const paused=document.hidden || detail.open || film.open || reducedMotion.matches;
+  // Short, frame-rate-independent smoothing for wheel steps. Large jumps,
+  // restored scroll positions and reduced motion should land immediately.
+  const delta=distance-position;
+  const blend=fade(1+distance/height)*fade((1.55-distance/height)/.55);
+  if(resized || paused || Math.abs(delta)>height*.72 || blend===0){
+    position=distance;
+  } else {
+    position+=delta*(1-Math.exp(-dt/(blend*(touch.matches?46:76))));
+    if(Math.abs(distance-position)<.25) position=distance;
+  }
+  if(resized || distance!==lastDistance || delta!==0) render(distance);
+  lastDistance=distance;
+  const spinning=!paused && position>-innerHeight && position<height*.59;
+  if(spinning) elapsed+=dt/1000;
+  if(spinning || resized) drawOrbits();
+  const moving=spinning || position!==distance;
+  previous=moving ? now : 0;
+  if(moving) queueProjects();
 }
 function queueProjects(){
-  if(!scrollFrame) scrollFrame=requestAnimationFrame(positionProjects);
+  if(!frame) frame=requestAnimationFrame(update);
+}
+function refresh(){
+  dirty=true;
+  queueProjects();
 }
 work.addEventListener('focusin',()=>{
-  if(work.style.getPropertyValue('--cards')==='0') work.scrollIntoView({behavior:'instant'});
+  if(work.classList.contains('awaiting-grid')) work.scrollIntoView({behavior:'instant'});
 });
-reducedMotion.addEventListener('change',queueProjects);
+reducedMotion.addEventListener('change',refresh);
 window.addEventListener('scroll',queueProjects,{passive:true});
-window.addEventListener('resize',queueProjects);
-document.addEventListener('visibilitychange',queueProjects);
-const projectResize=new ResizeObserver(queueProjects);
+document.addEventListener('visibilitychange',refresh);
+const projectResize=new ResizeObserver(refresh);
 projectResize.observe(intro);
+projectResize.observe(document.querySelector('.hero'));
 projectResize.observe(title.parentElement);
-const modalState=new MutationObserver(queueProjects);
+const modalState=new MutationObserver(refresh);
 for(const dialog of [detail,film]) modalState.observe(dialog,{attributeFilter:['open']});
-positionProjects();
+update(performance.now());
 })();
