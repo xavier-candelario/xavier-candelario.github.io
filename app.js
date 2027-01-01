@@ -16,7 +16,7 @@ menu.innerHTML = `<a href="#work">All projects ${icon('down')}</a>` +
 // Keep the featured project first in navigation, but close the grid with it.
 const gridProjects = [...projects.slice(1), projects[0]];
 $('#project-list').innerHTML = gridProjects.map((p,i) => `
-  <a class="row${p === projects[0] ? ' spotlight' : ''}" href="${projectURL(p)}" data-group="${p.group}">
+  <a class="row" href="${projectURL(p)}" data-group="${p.group}">
     ${artwork(projects.indexOf(p))}
     <div>
       <span class="eyebrow">0${i+1} &nbsp; / &nbsp; ${p.group}${p === projects[0] ? ' · Personal project' : ''}</span>
@@ -67,9 +67,44 @@ document.addEventListener('keydown', event => {
 });
 
 // The curve is a navigation path. Its points follow the SVG coordinates.
-const positions = [[384,219],[594,173],[747,168],[858,121],[1094,74],[1216,74],[1405,34]];
+const positions = [[384,219],[594,173],[858,121],[1094,74],[1216,74],[1405,34]];
 const points = $('#points');
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+// Keep the real heading in the layout and in the accessibility tree.
+// Only the decorative query gets split into individual keystrokes.
+function prepareQuery(){
+  const identity=$('.identity');
+  let index=0;
+  for(const line of identity.querySelectorAll('code')){
+    const walker=document.createTreeWalker(line,NodeFilter.SHOW_TEXT);
+    const nodes=[];
+    while(walker.nextNode()) nodes.push(walker.currentNode);
+    for(const text of nodes){
+      text.replaceWith(...Array.from(text.data,character=>{
+        const key=document.createElement('i');
+        key.textContent=character;
+        key.style.setProperty('--at',80+index*27+'ms');
+        key.style.setProperty('--fall',1760+index*4+(index*53)%94+'ms');
+        index++;
+        return key;
+      }));
+    }
+  }
+  for(const link of document.querySelectorAll('a[href="#home"]')){
+    link.addEventListener('click',()=>{
+      if(reducedMotion.matches) return;
+      const replay=()=>{
+        if(scrollY>1) return;
+        identity.classList.add('reset');
+        void identity.offsetWidth;
+        identity.classList.remove('reset');
+      };
+      if(scrollY<1) replay();
+      else document.addEventListener('scrollend',replay,{once:true});
+    });
+  }
+}
+prepareQuery();
 const milestones = ['Personal growth', 'Experience', 'Project experience'];
 const curve = $('.curve');
 const route = $('.curve path');
@@ -176,6 +211,10 @@ reducedMotion.addEventListener('change', updateGraph);
 updateGraph();
 
 function renderProject() {
+  if (location.hash==='#project/linkedin-growth') {
+    history.replaceState(null,'','#hsba');
+    $('#hsba').scrollIntoView();
+  }
   const index = projects.findIndex(p => projectURL(p) === location.hash);
   if (index < 0) {
     detail.close();

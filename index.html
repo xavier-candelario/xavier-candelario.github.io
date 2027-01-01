@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#121012">
   <title>Xavier Candelario — AI, Product &amp; Analytics</title>
-  <meta name="description" content="Explore Xavier Candelario’s seven projects in AI, product strategy and analytics, from a Windows voice assistant to customer research and growth experiments.">
+  <meta name="description" content="Explore Xavier Candelario’s six projects in AI, product strategy and analytics, from a Windows voice assistant to customer research and growth experiments.">
   <link rel="icon" href="assets/xc.svg">
-  <link rel="stylesheet" href="style.css?v=8">
-  <script src="projects.js" defer></script>
-  <script src="app.js?v=7" defer></script>
-  <script src="covers.js?v=7" defer></script>
-  <script src="constellation.js?v=8" defer></script>
+  <link rel="stylesheet" href="style.css?v=9">
+  <script src="projects.js?v=9" defer></script>
+  <script src="app.js?v=9" defer></script>
+  <script src="covers.js?v=9" defer></script>
+  <script src="constellation.js?v=9" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -43,13 +43,19 @@
         <button id="menu-toggle" aria-label="Toggle navigation" aria-controls="nav" aria-expanded="false"><span></span><span></span></button>
       </header>
       <div class="intro wrap">
-        <h1>Xavier <span>Candelario</span></h1>
+        <div class="identity">
+          <h1>Xavier <span>Candelario</span></h1>
+          <div class="query" aria-hidden="true">
+            <code><b>SELECT</b> best_candidate</code>
+            <code><b>FROM</b> united_states<span>;</span></code>
+          </div>
+        </div>
         <p class="role">Product Analyst &amp; AI Builder</p>
         <p class="summary">I turn spoken commands into browser actions and customer feedback into product decisions.</p>
         <a class="pill explore" href="#projects">View projects <svg><use href="#down"/></svg></a>
       </div>
       <div class="landscape">
-        <div class="curve" role="group" aria-label="Explore the seven projects along the curve">
+        <div class="curve" role="group" aria-label="Explore the six projects along the curve">
           <svg viewBox="0 0 1440 300" preserveAspectRatio="none" aria-hidden="true">
             <path d="M-4 159 C145 172 275 219 384 219 S529 173 594 173 S694 193 747 168 S813 121 858 121 S941 145 984 121 S1051 74 1094 74 S1172 99 1216 74 S1281 39 1310 39 S1367 57 1405 34"/>
           </svg>
@@ -77,7 +83,8 @@
       <div class="project-intro">
         <div class="orbit">
           <ul class="floating-tools" aria-label="Apps, platforms and technology brands"></ul>
-          <a class="to-grid" href="#work" aria-label="Browse all seven projects"><svg><use href="#down"/></svg></a>
+          <div class="orbit-veil" aria-hidden="true"></div>
+          <a class="to-grid" href="#work" aria-label="Browse all six projects"><svg><use href="#down"/></svg></a>
         </div>
       </div>
       <div id="work" class="wrap content">
@@ -98,6 +105,7 @@
       <div>
         <p>I’m Xavier. I like questions I can test. Can a voice command beat a few clicks? What makes people trust one chipmaker over another?</p>
         <p>Sometimes I write a Python prototype and time it. Other times, I design a survey or read through GitHub issues one by one. In both cases, I’m looking for evidence that changes a product decision.</p>
+        <p id="hsba">As a student leader in the Hispanic Student Business Association, I used post performance to refine our LinkedIn strategy. Impressions rose 53%.</p>
         <a class="pill" href="Xavier-Candelario-Projects.pdf" download>Download project PDF <svg><use href="#download"/></svg></a>
       </div>
     </section>

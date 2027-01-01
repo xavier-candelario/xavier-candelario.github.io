@@ -2,7 +2,7 @@
 function drawCover(canvas) {
   if (!canvas.clientWidth || !canvas.clientHeight) return;
   const index = Number(canvas.dataset.cover);
-  const color = ['#4bf6cd','#ff896a','#c5a1ff','#ffae56','#ffa5b6','#bcf478','#75b6ff'][index];
+  const color = ['#4bf6cd','#ff896a','#c5a1ff','#ffae56','#ffa5b6','#bcf478'][index];
   const width = Math.round(300 * canvas.clientWidth / canvas.clientHeight);
   const scale = 2;
   if (canvas.width === width*scale && canvas.height === 300*scale) return;
@@ -118,11 +118,6 @@ function drawCover(canvas) {
       ctx.globalAlpha=.18+.6*(.5+.5*sin(x-.2*y)*cos(y*.85));
       ctx.fillRect(x*10-4,y*10-4,8,8);
     }
-  } else {
-    for(let n=0;n<66;n++) {
-      ctx.globalAlpha=.21+.46*(n/66)**5;
-      series(180,t=>[(t-.5)*width,165-t*365+34*sin(t*11+n*.035)+n*(.7-.6*sin(t*5))]);
-    }
   }
   ctx.restore();
   ctx.globalCompositeOperation='source-over';
@@ -145,6 +140,6 @@ const prepareCovers = new IntersectionObserver(entries=>{
     prepareCovers.unobserve(entry.target);
     fitCovers.observe(entry.target);
   }
-},{rootMargin:'240px 0px'});
+},{rootMargin:'90% 0px'});
 covers.forEach(canvas=>prepareCovers.observe(canvas));
 

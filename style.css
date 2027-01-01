@@ -100,6 +100,43 @@ h1{
   }
 }
 h1::selection{background:#1a866d;color:white}
+.identity{position:relative}
+.query{display:none}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none){
+  .identity h1{animation:resolve-name .62s cubic-bezier(.2,.75,.18,1) 1.91s backwards}
+  .query{
+    display:flex;align-items:center;position:absolute;inset:0;gap:1ch;
+    color:#fffaf8;pointer-events:none;user-select:none;white-space:pre;
+    font:430 min(3.3vw,56px)/1.35 Mono,monospace;
+    animation:close-query .4s 1.86s both;
+  }
+  .query code{position:relative;font:inherit}
+  .query b{font-weight:500;color:var(--mint)}
+  .query code>span{color:#ffb28b}
+  .query i{
+    display:inline-block;font-style:normal;
+    animation:enter-key .01s var(--at) backwards,
+              drop-key .32s cubic-bezier(.56,0,.92,.53) var(--fall) forwards;
+  }
+  .query i:after{
+    content:"";position:absolute;width:.085em;height:1em;margin-top:.18em;background:var(--mint);
+    animation:caret var(--hold,27ms) var(--at) both;
+  }
+  .query code:last-child span i{--hold:650ms}
+  .identity.reset :is(h1,.query,i),.identity.reset i:after{animation:none}
+  @media(max-width:740px){
+    .query{flex-direction:column;align-items:flex-start;justify-content:center;gap:.08em;font-size:min(6.25vw,36px)}
+  }
+}
+@keyframes enter-key{from{opacity:0}to{opacity:1}}
+@keyframes caret{0%,99%{opacity:1}100%{opacity:0}}
+@keyframes drop-key{to{transform:translateY(.76em);opacity:0}}
+@keyframes close-query{from{visibility:visible;opacity:1}to{visibility:hidden;opacity:0}}
+@keyframes resolve-name{
+  from{clip-path:inset(0 100% 0 0);opacity:0;transform:translateY(.08em)}
+  45%{opacity:1}
+  to{clip-path:inset(0 -3% 0 -3%);opacity:1;transform:none}
+}
 .role{font-size:clamp(29px,2.45vw,44px);letter-spacing:-.049em;font-weight:480;margin:clamp(20px,3svh,38px) 0 13px;line-height:1.15}
 .summary{font-size:clamp(17px,1.31vw,23px);line-height:1.53;color:#cbc5c4;letter-spacing:-.012em;max-width:29em;text-wrap:pretty}
 .explore{margin-top:clamp(24px,3.6svh,42px)}
@@ -201,7 +238,11 @@ h1::selection{background:#1a866d;color:white}
 .orbit{
   position:absolute;inset:0;
 }
-.orbit:before{
+.orbit-veil{
+  position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(transparent,var(--ivory) 19%);
+}
+.project-intro:before{
   content:"";position:absolute;inset:0;pointer-events:none;
   mask-image:linear-gradient(transparent,#000 17%,#000 76%,transparent);
   background:radial-gradient(ellipse 52% 47% at 16% 31%,#ffead6a1,transparent),
@@ -225,21 +266,15 @@ h1::selection{background:#1a866d;color:white}
 .satellite.wide{width:1.52em;height:.92em}
 .satellite.wide img{width:76%}
 .satellite.full img{width:100%;height:100%}
-/* Two feathered masks keep the moving artwork visible through the glass. */
-.floating-tools:before,.floating-tools:after{
-  content:"";position:absolute;inset:27% 14%;z-index:1;
-  -webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);
-  mask-image:radial-gradient(ellipse closest-side,#000 45%,transparent 100%);
-}
+/* The logos soften along their paths beneath this translucent film. */
 .floating-tools:after{
-  inset:32% 20%;background:#f8f6f17d;
-  -webkit-backdrop-filter:blur(13px);backdrop-filter:blur(13px);
-  mask-image:radial-gradient(ellipse closest-side,#000 50%,transparent 100%);
+  content:"";position:absolute;inset:29% 16%;z-index:1;
+  background:radial-gradient(ellipse closest-side,#f8f6f178 46%,transparent 100%);
 }
 .to-grid{
   display:grid;place-items:center;position:absolute;left:50%;top:65%;translate:-50% 0;
   width:52px;height:52px;border:1px solid #16151435;border-radius:50%;font-size:20px;
-  background:#f8f6f1be;backdrop-filter:blur(8px);transition:background .2s,color .2s;
+  background:#f8f6f1eb;transition:background .2s,color .2s;
 }
 .to-grid:hover{background:var(--ink);color:white}
 #projects-title{white-space:nowrap;letter-spacing:-.059em;font-weight:565;pointer-events:none}
@@ -250,8 +285,7 @@ h1::selection{background:#1a866d;color:white}
 @media(max-aspect-ratio:1/1){
   .satellite{font-size:clamp(32px,min(11.7vw,8svh),106px)}
   .satellite.wide{width:1.18em}
-  .floating-tools:before{inset:28% 0}
-  .floating-tools:after{inset:33% 4%}
+  .floating-tools:after{inset:30% 1%}
   .to-grid{top:60%;width:44px;height:44px}
 }
 @media(max-height:520px){
@@ -292,7 +326,7 @@ sup{vertical-align:top;display:inline-block;margin-top:.68em;font-size:.24em}
 @media(min-width:1001px){
   #work{padding-top:clamp(36px,5svh,80px)}
   .section-head{margin-bottom:clamp(26px,3.5svh,42px)}
-  #project-list:not(.filtered) .row:not(.spotlight) .art{max-height:clamp(146px,22svh,264px)}
+  #project-list:not(.filtered) .row .art{max-height:clamp(146px,22svh,264px)}
   .row .eyebrow{margin:15px 0 6px}
 }
 @media(min-width:1001px) and (min-aspect-ratio:5/3){
@@ -301,14 +335,6 @@ sup{vertical-align:top;display:inline-block;margin-top:.68em;font-size:.24em}
 }
 @media(min-width:651px){
   #project-list.pair{grid-template-columns:repeat(2,minmax(0,1fr))}
-  #project-list:not(.filtered) .spotlight{
-    grid-column:1/-1;display:grid;grid-template-columns:1.2fr 1fr;gap:5%;align-items:center;
-    padding-block:clamp(28px,3vw,50px);border-block:1px solid var(--edge);
-  }
-  #project-list:not(.filtered) .spotlight .art{aspect-ratio:2.4}
-  #project-list:not(.filtered) .spotlight .eyebrow{margin-top:0}
-  #project-list:not(.filtered) .spotlight h3{font-size:clamp(28px,3vw,52px)}
-  .spotlight .card-heading{align-items:center}
 }
 @media(max-width:1000px){
   #project-list{grid-template-columns:repeat(2,minmax(0,1fr))}

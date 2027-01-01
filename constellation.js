@@ -3,6 +3,7 @@
 const field = document.querySelector('.floating-tools');
 const intro = document.querySelector('.project-intro');
 const orbit = document.querySelector('.orbit');
+const veil = document.querySelector('.orbit-veil');
 const title = document.querySelector('#projects-title');
 const arrow = document.querySelector('.to-grid');
 const work = document.querySelector('#work');
@@ -61,31 +62,51 @@ const tiles=rings.flatMap(({period,offset,logos},ring)=>logos.map(([name,art,siz
   return {tile,ring,size,seed,period,angle:offset+i*turn/logos.length+.055*Math.sin(seed)};
 }));
 
-let width,height,elapsed=0,spread=1,gridEdge=1;
-function drawOrbits(){
+let width,height,playing=false;
+const orbits=[];
+
+// Hand the browser a closed path for each logo. Only a viewport change
+// needs new coordinates. Scrolling never rebuilds the 32 paths.
+function buildOrbits(){
   const portrait=height>=width;
   const paths=portrait ? [[.421,.422],[.274,.294],[.136,.183]] : [[.443,.408],[.31,.263],[.19,.137]];
-  for(const {tile,ring,size,seed,period,angle} of tiles){
-    const phase=turn*elapsed/period;
-    const a=angle+phase;
+  tiles.forEach(({tile,ring,size,seed,period,angle},i)=>{
     const [rx,ry]=paths[ring];
-    const wobble=Math.sin(seed+phase*2);
-    let x=rx*Math.cos(a),y=ry*Math.sin(a);
-    // The innermost path crosses the frosted area, slipping behind the letters.
-    if(ring===2){
-      if(portrait) x+=.022*Math.sin(a);
-      else y+=.036*Math.cos(a);
+    const frames=Array.from({length:73},(_,step)=>{
+      const phase=turn*step/72;
+      const a=angle+phase;
+      const wobble=Math.sin(seed+phase*2);
+      let x=rx*Math.cos(a),y=ry*Math.sin(a);
+      if(ring===2){
+        if(portrait) x+=.022*Math.sin(a);
+        else y+=.036*Math.cos(a);
+      }
+      const scale=size*(1+.09*Math.sin(a)+.055*wobble);
+      const tilt=14*Math.sin(seed+phase)+5*Math.cos(a);
+      const dx=x*width*(1+.032*wobble);
+      const dy=y*height*(1+.036*wobble);
+      const frame={transform:'translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) rotate('+tilt+'deg) scale('+scale+')'};
+      // Blur only tiles that cross the title. The rest need just a transform.
+      if(ring===2 || portrait && ring===1){
+        const radius=Math.hypot(x/(portrait ? .46 : .31),y/(portrait ? .17 : .15));
+        const blur=fade((1-radius)/.66)*Math.min(11,width*.018);
+        frame.filter='blur('+blur.toFixed(2)+'px)';
+      }
+      return frame;
+    });
+    if(orbits[i]){
+      orbits[i].effect.setKeyframes(frames);
+    } else {
+      const animation=tile.animate(frames,{duration:period*1000,iterations:Infinity});
+      animation.pause();
+      orbits.push(animation);
     }
-    const depth=1+.09*Math.sin(a)+.055*wobble;
-    const scale=size*depth;
-    const tilt=14*Math.sin(seed+phase)+5*Math.cos(a);
-    const dx=x*width*spread*(1+.032*wobble);
-    const dy=y*height*spread*(1+.036*wobble);
-    // Fade the lower arc just before the filters and cards reach it.
-    const opacity=fade((gridEdge-dy/height)/.19);
-    if(tile.style.opacity!==String(opacity)) tile.style.opacity=opacity;
-    tile.style.transform='translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) rotate('+tilt+'deg) scale('+scale+')';
-  }
+  });
+}
+function rotate(active){
+  if(active===playing) return;
+  playing=active;
+  for(const animation of orbits) active ? animation.play() : animation.pause();
 }
 // Derive each part of the transition from one eased scroll position. The
 // document and its anchors keep their native scroll position throughout.
@@ -98,13 +119,17 @@ function fade(value){
   return t*t*(3-2*t);
 }
 const translate=y=>y ? 'translate3d(0,'+y+'px,0)' : 'none';
+let velocity=0;
 let start,slotX,slotY,magnify,position,lastDistance,previous=0,frame=0,dirty=true;
 
 function measure(){
   const box=intro.getBoundingClientRect();
   const slot=title.parentElement.getBoundingClientRect();
-  width=box.width;
-  height=box.height;
+  if(width!==box.width || height!==box.height){
+    width=box.width;
+    height=box.height;
+    buildOrbits();
+  }
   start=box.top+scrollY;
   slotX=slot.left+slot.width/2;
   slotY=slot.top+slot.height/2-box.bottom;
@@ -134,9 +159,12 @@ function render(distance){
 
   // Move the glass, logos and arrow together. Let the cards come up with
   // the document so they never race past the title on a fast scroll.
-  spread=rest ? 1 : 1+.125*exit-.06*fade(-travel);
-  gridEdge=rest ? 1 : -dy/height+.22*(1-fade(t/.32))-.04;
+  const spread=rest ? 1 : 1+.095*exit-.045*fade(-travel);
+  field.style.transform='scale('+spread+')';
   orbit.style.transform=translate(dy-origin+offset);
+  // Feather away the bottom of the carousel before cards reach it.
+  const edge=height/2-dy+height*(.24*(1-fade(t/.32))-.04);
+  veil.style.transform=translate(edge-height*.19);
   orbit.style.opacity=1-exit;
   arrow.style.opacity=1-fade(t/.27);
   arrow.style.visibility=t>=.27?'hidden':'visible';
@@ -152,22 +180,30 @@ function update(now){
   const distance=scrollY-start;
   const dt=previous ? Math.min(now-previous,80) : 16;
   const paused=document.hidden || detail.open || film.open || reducedMotion.matches;
-  // Short, frame-rate-independent smoothing for wheel steps. Large jumps,
-  // restored scroll positions and reduced motion should land immediately.
+  // A critically damped spring carries velocity between wheel ticks.
+  // Clear momentum on reversal and bypass the spring for anchor jumps.
   const delta=distance-position;
   const blend=fade(1+distance/height)*fade((1.55-distance/height)/.55);
-  if(resized || paused || Math.abs(delta)>height*.72 || blend===0){
+  const jump=Math.abs(distance-lastDistance)>height*.72;
+  if(resized || paused || jump || blend<.01){
     position=distance;
+    velocity=0;
   } else {
-    position+=delta*(1-Math.exp(-dt/(blend*(touch.matches?46:76))));
-    if(Math.abs(distance-position)<.25) position=distance;
+    if(velocity*delta<0) velocity=0;
+    const rate=(touch.matches ? .042 : .024)/blend;
+    const decay=Math.exp(-rate*dt);
+    const change=(velocity-rate*delta)*dt;
+    velocity=(velocity-rate*change)*decay;
+    position=distance+(change-delta)*decay;
+    if(Math.abs(distance-position)<.15){
+      position=distance;
+      velocity=0;
+    }
   }
   if(resized || distance!==lastDistance || delta!==0) render(distance);
   lastDistance=distance;
-  const spinning=!paused && position>-innerHeight && position<height*.59;
-  if(spinning) elapsed+=dt/1000;
-  if(spinning || resized) drawOrbits();
-  const moving=spinning || position!==distance;
+  rotate(!paused && position>-innerHeight && position<height*.59);
+  const moving=position!==distance;
   previous=moving ? now : 0;
   if(moving) queueProjects();
 }
