@@ -116,6 +116,8 @@ h1::selection{background:#1a866d;color:white}
   }
   .query code{position:relative;font:inherit}
   .query b{font-weight:500;color:var(--mint)}
+  .query code:last-child b{color:#ff5656}
+  .query em{font-style:normal;color:#fff}
   .query code>span{color:#ffb28b}
   .query i{
     display:inline-block;font-style:normal;
