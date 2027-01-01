@@ -7,10 +7,11 @@
   <title>Xavier Candelario — AI, Product &amp; Analytics</title>
   <meta name="description" content="Explore Xavier Candelario’s seven projects in AI, product strategy and analytics, from a Windows voice assistant to customer research and growth experiments.">
   <link rel="icon" href="assets/xc.svg">
-  <link rel="stylesheet" href="style.css?v=6">
+  <link rel="stylesheet" href="style.css?v=7">
   <script src="projects.js" defer></script>
-  <script src="app.js?v=4" defer></script>
-  <script src="covers.js?v=6" defer></script>
+  <script src="app.js?v=7" defer></script>
+  <script src="covers.js?v=7" defer></script>
+  <script src="constellation.js?v=7" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -71,17 +72,24 @@
         <li class="windows"><span aria-hidden="true"></span>Windows</li>
       </ul>
     </section>
-    <section id="projects" class="wrap content">
-      <div class="section-head">
-        <h2>Projects <sup>07</sup></h2>
-        <div class="filters" role="group" aria-label="Filter projects">
-          <button aria-pressed="true">All</button>
-          <button aria-pressed="false">AI</button>
-          <button aria-pressed="false">Strategy</button>
-          <button aria-pressed="false">Analytics</button>
+    <div class="daybreak" aria-hidden="true"><div class="sky"></div></div>
+    <section id="projects" aria-labelledby="projects-title">
+      <div class="project-intro">
+        <div class="orbit">
+          <ul class="floating-tools" aria-label="Apps, platforms and technology brands"></ul>
+          <a class="to-grid" href="#work" aria-label="Browse all seven projects"><svg><use href="#down"/></svg></a>
         </div>
       </div>
-      <div class="project-stage">
+      <div id="work" class="wrap content">
+        <div class="section-head">
+          <div class="title-slot"><h2 id="projects-title">Projects</h2></div>
+          <div class="filters" role="group" aria-label="Filter projects">
+            <button aria-pressed="true">All</button>
+            <button aria-pressed="false">AI</button>
+            <button aria-pressed="false">Strategy</button>
+            <button aria-pressed="false">Analytics</button>
+          </div>
+        </div>
         <div id="project-list"></div>
       </div>
     </section>

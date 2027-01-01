@@ -11,7 +11,7 @@ function artwork(i) {
   return `<span class="art" aria-hidden="true"><canvas data-cover="${i}"></canvas></span>`;
 }
 
-menu.innerHTML = `<a href="#projects">All projects ${icon('down')}</a>` +
+menu.innerHTML = `<a href="#work">All projects ${icon('down')}</a>` +
   projects.map(p => `<a href="${projectURL(p)}">${p.short} ${icon('diagonal')}</a>`).join('');
 // Keep the featured project first in navigation, but close the grid with it.
 const gridProjects = [...projects.slice(1), projects[0]];
