@@ -8,7 +8,7 @@ const menuToggle = $('#menu-toggle');
 const projectToggle = $('#project-toggle');
 
 function artwork(i) {
-  return `<span class="art" aria-hidden="true"><canvas data-cover="${i}"></canvas></span>`;
+  return `<span class="art" aria-hidden="true"><img src="assets/cover-${i}.webp" alt="" width="1152" height="600" decoding="async"></span>`;
 }
 
 menu.innerHTML = `<a href="#work">All projects ${icon('down')}</a>` +

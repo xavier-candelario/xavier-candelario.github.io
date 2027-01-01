@@ -129,17 +129,3 @@ function drawCover(canvas) {
   ctx.fillRect(-width/2,-150,width,300);
 }
 
-// Prepare the project artwork just before it enters view.
-const covers = [...document.querySelectorAll('[data-cover]')];
-const fitCovers = new ResizeObserver(entries=>{
-  for (const {target} of entries) drawCover(target);
-});
-const prepareCovers = new IntersectionObserver(entries=>{
-  for (const entry of entries) {
-    if (!entry.isIntersecting) continue;
-    prepareCovers.unobserve(entry.target);
-    fitCovers.observe(entry.target);
-  }
-},{rootMargin:'90% 0px'});
-covers.forEach(canvas=>prepareCovers.observe(canvas));
-

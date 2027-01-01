@@ -3,10 +3,7 @@
 const field = document.querySelector('.floating-tools');
 const intro = document.querySelector('.project-intro');
 const orbit = document.querySelector('.orbit');
-const veil = document.querySelector('.orbit-veil');
 const title = document.querySelector('#projects-title');
-const arrow = document.querySelector('.to-grid');
-const work = document.querySelector('#work');
 
 // Accessible name, local SVG, relative size, tile treatment.
 const rings = [
@@ -50,13 +47,15 @@ const rings = [
   ]}
 ];
 const turn=Math.PI*2;
+const atlas=new Image();
+atlas.src='assets/orbit.webp';
 const tiles=rings.flatMap(({period,offset,logos},ring)=>logos.map(([name,art,size,surface],i)=>{
   const tile=document.createElement('li');
-  tile.className='satellite '+(surface || '');
-  const image=new Image();
-  image.alt=name;
-  image.src='assets/marks/'+art+'.svg';
-  tile.append(image);
+  const index=field.childElementCount;
+  tile.className='satellite '+(surface || '')+(ring===2?' inner':'');
+  tile.setAttribute('aria-label',name);
+  tile.dataset.mark=art;
+  tile.style.backgroundPosition=(index%6)*20+'% '+Math.floor(index/6)*20+'%';
   field.append(tile);
   const seed=(i+ring*3)*2.4;
   return {tile,ring,size,seed,period,angle:offset+i*turn/logos.length+.055*Math.sin(seed)};
@@ -87,12 +86,6 @@ function buildOrbits(){
       const dx=x*width*(1+.032*wobble);
       const dy=y*height*(1+.036*wobble);
       const frame={transform:'translate(-50%,-50%) translate3d('+dx+'px,'+dy+'px,0) rotate('+tilt+'deg) scale('+scale+')'};
-      // Blur only tiles that cross the title. The rest need just a transform.
-      if(ring===2 || portrait && ring===1){
-        const radius=Math.hypot(x/(portrait ? .46 : .31),y/(portrait ? .17 : .15));
-        const blur=fade((1-radius)/.66)*Math.min(11,width*.018);
-        frame.filter='blur('+blur.toFixed(2)+'px)';
-      }
       return frame;
     });
     if(orbits[i]){
@@ -109,129 +102,44 @@ function rotate(active){
   playing=active;
   for(const animation of orbits) active ? animation.play() : animation.pause();
 }
-// Derive each part of the transition from one eased scroll position. The
-// document and its anchors keep their native scroll position throughout.
-const filters=work.querySelector('.filters');
-const grid=work.querySelector('#project-list');
-const touch=matchMedia('(pointer: coarse)');
-const clamp=value=>Math.min(1,Math.max(0,value));
-function fade(value){
-  const t=clamp(value);
-  return t*t*(3-2*t);
-}
-const translate=y=>y ? 'translate3d(0,'+y+'px,0)' : 'none';
-let velocity=0;
-let start,slotX,slotY,magnify,position,lastDistance,previous=0,frame=0,dirty=true;
 
+// Layout changes update the endpoints once. CSS interpolates these on the
+// scroll timeline without a second frame loop or moving the card grid.
 function measure(){
   const box=intro.getBoundingClientRect();
   const slot=title.parentElement.getBoundingClientRect();
+  const dx=box.left+box.width/2-slot.left-slot.width/2;
+  const dy=box.top+box.height/2-slot.top-slot.height/2;
+  const scale=Math.min(box.width*(box.height>=box.width ? .71 : .43)/slot.width,box.height*.2/slot.height);
+  title.style.setProperty('--centered','translate3d('+dx+'px,'+dy+'px,0) scale('+scale+')');
   if(width!==box.width || height!==box.height){
     width=box.width;
     height=box.height;
     buildOrbits();
   }
-  start=box.top+scrollY;
-  slotX=slot.left+slot.width/2;
-  slotY=slot.top+slot.height/2-box.bottom;
-  magnify=Math.min(width*(height>=width ? .71 : .43)/slot.width,height*.20/slot.height);
-  dirty=false;
 }
-
-function render(distance){
-  const travel=position/height;
-  const t=clamp(travel);
-  const focus=1-fade((t-.025)/.895);
-  const exit=fade(t/.59);
-  const reveal=fade((t-.26)/.51);
-  const offset=distance-position;
-  const rest=reducedMotion.matches;
-
-  // Match the speed of the page at the grid and gently slow into the
-  // centered title on approach. Both curves meet at the same velocity.
-  const approach=travel<0 ? .82*travel*clamp(1+travel/.32)**2 : 0;
-  const bend=height*(approach+.82*t*(1-t)**2);
-  const origin=-height/2-slotY;
-  const dy=rest ? origin*focus : origin*(1-fade(t))+bend;
-  const dx=(width/2-slotX)*focus;
-  const scale=1+(magnify-1)*focus;
-  title.style.transform=travel>=1 && !offset ? 'none' :
-    'translate3d('+dx+'px,'+(dy+offset)+'px,0) scale('+scale+')';
-
-  // Move the glass, logos and arrow together. Let the cards come up with
-  // the document so they never race past the title on a fast scroll.
-  const spread=rest ? 1 : 1+.095*exit-.045*fade(-travel);
-  field.style.transform='scale('+spread+')';
-  orbit.style.transform=translate(dy-origin+offset);
-  // Feather away the bottom of the carousel before cards reach it.
-  const edge=height/2-dy+height*(.24*(1-fade(t/.32))-.04);
-  veil.style.transform=translate(edge-height*.19);
-  orbit.style.opacity=1-exit;
-  arrow.style.opacity=1-fade(t/.27);
-  arrow.style.visibility=t>=.27?'hidden':'visible';
-  filters.style.opacity=grid.style.opacity=reveal;
-  filters.style.transform=grid.style.transform=translate(offset);
-  work.classList.toggle('awaiting-grid',reveal===0);
+let inView=false;
+function syncMotion(){
+  rotate(ready && inView && !reducedMotion.matches && !document.hidden && !detail.open && !film.open);
 }
-
-function update(now){
-  frame=0;
-  const resized=dirty;
-  if(resized) measure();
-  const distance=scrollY-start;
-  const dt=previous ? Math.min(now-previous,80) : 16;
-  const paused=document.hidden || detail.open || film.open || reducedMotion.matches;
-  // A critically damped spring carries velocity between wheel ticks.
-  // Clear momentum on reversal and bypass the spring for anchor jumps.
-  const delta=distance-position;
-  const blend=fade(1+distance/height)*fade((1.55-distance/height)/.55);
-  const jump=Math.abs(distance-lastDistance)>height*.72;
-  if(resized || paused || jump || blend<.01){
-    position=distance;
-    velocity=0;
-  } else {
-    if(velocity*delta<0) velocity=0;
-    const rate=(touch.matches ? .042 : .024)/blend;
-    const decay=Math.exp(-rate*dt);
-    const change=(velocity-rate*delta)*dt;
-    velocity=(velocity-rate*change)*decay;
-    position=distance+(change-delta)*decay;
-    if(Math.abs(distance-position)<.15){
-      position=distance;
-      velocity=0;
-    }
-  }
-  if(resized || distance!==lastDistance || delta!==0) render(distance);
-  lastDistance=distance;
-  rotate(ready && !paused && position>-innerHeight && position<height*.59);
-  const moving=position!==distance;
-  previous=moving ? now : 0;
-  if(moving) queueProjects();
-}
-function queueProjects(){
-  if(!frame) frame=requestAnimationFrame(update);
-}
-function refresh(){
-  dirty=true;
-  queueProjects();
-}
-work.addEventListener('focusin',()=>{
-  if(work.classList.contains('awaiting-grid')) work.scrollIntoView({behavior:'instant'});
-});
-reducedMotion.addEventListener('change',refresh);
-window.addEventListener('scroll',queueProjects,{passive:true});
-document.addEventListener('visibilitychange',refresh);
-const projectResize=new ResizeObserver(refresh);
+const projectResize=new ResizeObserver(measure);
 projectResize.observe(intro);
-projectResize.observe(document.querySelector('.hero'));
 projectResize.observe(title.parentElement);
-const modalState=new MutationObserver(refresh);
+projectResize.observe(document.querySelector('.section-head'));
+new IntersectionObserver(([entry])=>{
+  inView=entry.isIntersecting;
+  syncMotion();
+}).observe(orbit);
+const modalState=new MutationObserver(syncMotion);
 for(const dialog of [detail,film]) modalState.observe(dialog,{attributeFilter:['open']});
+reducedMotion.addEventListener('change',syncMotion);
+document.addEventListener('visibilitychange',syncMotion);
+measure();
 if(directEntry){
-  const target=location.hash==='#work' ? work : intro;
+  const target=location.hash==='#work' ? document.querySelector('#work') : intro;
   target.scrollIntoView({behavior:'instant'});
   // Let the initial layout and raster work settle before starting the clock.
-  Promise.allSettled([document.fonts.ready,...tiles.map(({tile})=>tile.firstChild.decode())])
+  Promise.allSettled([document.fonts.ready,atlas.decode()])
     .then(()=>{
       let last=0, stable=0;
       const deadline=performance.now()+2000;
@@ -240,11 +148,10 @@ if(directEntry){
         last=now;
         if(stable<4 && now<deadline) return requestAnimationFrame(begin);
         ready=true;
-        queueProjects();
+        syncMotion();
       }
       requestAnimationFrame(begin);
     });
   requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.remove('direct-entry')));
 }
-update(performance.now());
 })();
