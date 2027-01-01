@@ -202,7 +202,8 @@ sup{vertical-align:top;display:inline-block;margin-top:.68em;font-size:.24em}
 }
 .art canvas{width:100%;height:100%;display:block;position:absolute;inset:0}
 .art [data-cover]{transition:transform .55s cubic-bezier(.23,.67,.24,1)}
-.art .pending{opacity:0}
+.falling-type{position:fixed;inset:0;width:100%;height:100%;z-index:10;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.falling-type{display:none}}
 .row .eyebrow{display:block;margin:20px 0 8px;font-size:11px;letter-spacing:.06em}
 .card-heading{align-items:flex-start;justify-content:space-between;gap:10px}
 .row h3,.next{font-size:clamp(20px,1.75vw,30px);font-weight:470;letter-spacing:-.044em;line-height:1.17}
