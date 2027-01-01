@@ -7,11 +7,17 @@
   <title>Xavier Candelario — AI, Product &amp; Analytics</title>
   <meta name="description" content="Explore Xavier Candelario’s six projects in AI, product strategy and analytics, from a Windows voice assistant to customer research and growth experiments.">
   <link rel="icon" href="assets/xc.svg">
-  <link rel="stylesheet" href="style.css?v=9">
-  <script src="projects.js?v=9" defer></script>
-  <script src="app.js?v=9" defer></script>
-  <script src="covers.js?v=9" defer></script>
-  <script src="constellation.js?v=9" defer></script>
+  <script>
+    // Land directly on the requested section, even before the deferred scripts load.
+    if (['#projects', '#work'].includes(location.hash)) {
+      document.documentElement.classList.add('direct-entry','skip-intro');
+    }
+  </script>
+  <link rel="stylesheet" href="style.css?v=10">
+  <script src="projects.js?v=10" defer></script>
+  <script src="app.js?v=10" defer></script>
+  <script src="covers.js?v=10" defer></script>
+  <script src="constellation.js?v=10" defer></script>
 </head>
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">

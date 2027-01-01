@@ -17,6 +17,10 @@
   scrollbar-color:#736965 #171517;
 }
 *{box-sizing:border-box}
+:root.direct-entry{scroll-behavior:auto}
+.direct-entry :is(.hero,.daybreak){content-visibility:hidden}
+.skip-intro .hero :is(h1,.query,.curve>svg,#points){animation:none}
+.skip-intro .query{display:none}
 body,h1,h2,h3,p,ul{margin:0}
 body:has(dialog[open]){overflow:hidden}
 a,button{color:inherit;text-decoration:none;touch-action:manipulation}

@@ -13,13 +13,11 @@ function artwork(i) {
 
 menu.innerHTML = `<a href="#work">All projects ${icon('down')}</a>` +
   projects.map(p => `<a href="${projectURL(p)}">${p.short} ${icon('diagonal')}</a>`).join('');
-// Keep the featured project first in navigation, but close the grid with it.
-const gridProjects = [...projects.slice(1), projects[0]];
-$('#project-list').innerHTML = gridProjects.map((p,i) => `
-  <a class="row" href="${projectURL(p)}" data-group="${p.group}">
-    ${artwork(projects.indexOf(p))}
+$('#project-list').innerHTML = projects.map((p,i) => `
+  <a class="row" href="${projectURL(p)}" data-groups="${p.groups.join(' ')}">
+    ${artwork(p.cover)}
     <div>
-      <span class="eyebrow">0${i+1} &nbsp; / &nbsp; ${p.group}${p === projects[0] ? ' · Personal project' : ''}</span>
+      <span class="eyebrow">0${i+1} &nbsp; / &nbsp; ${p.groups.join(' · ')}</span>
       <div class="card-heading"><h3>${p.title}</h3>${icon('diagonal')}</div>
       <p>${p.summary}</p>
     </div>
@@ -30,7 +28,7 @@ $('.filters').addEventListener('click', event => {
   if (!selected) return;
   for (const filter of $('.filters').children) filter.setAttribute('aria-pressed', filter === selected);
   for (const row of $('#project-list').children) {
-    row.hidden = selected.textContent !== 'All' && selected.textContent !== row.dataset.group;
+    row.hidden = selected.textContent !== 'All' && !row.dataset.groups.split(' ').includes(selected.textContent);
   }
   $('#project-list').classList.toggle('pair',document.querySelectorAll('.row:not([hidden])').length===2);
   $('#project-list').classList.toggle('filtered',selected.textContent!=='All');
@@ -73,6 +71,7 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 // Keep the real heading in the layout and in the accessibility tree.
 // Only the decorative query gets split into individual keystrokes.
 function prepareQuery(){
+  document.documentElement.classList.remove('skip-intro');
   const identity=$('.identity');
   let index=0;
   for(const line of identity.querySelectorAll('code')){
@@ -104,7 +103,16 @@ function prepareQuery(){
     });
   }
 }
-prepareQuery();
+const directEntry=document.documentElement.classList.contains('direct-entry');
+if(directEntry){
+  // Run the SQL animation only when someone actually visits the hero.
+  const onHome=new IntersectionObserver(([entry])=>{
+    if(!entry.isIntersecting || document.documentElement.classList.contains('direct-entry')) return;
+    onHome.disconnect();
+    prepareQuery();
+  });
+  onHome.observe($('.hero'));
+} else prepareQuery();
 const milestones = ['Personal growth', 'Experience', 'Project experience'];
 const curve = $('.curve');
 const route = $('.curve path');
@@ -122,7 +130,7 @@ const caption = marker.firstElementChild;
 let cycleTime = 0;
 let previousTime = 0;
 let graphFrame;
-let graphVisible = true;
+let graphVisible = !directEntry;
 let curveWidth, curveLeft, viewportWidth, captionWidth;
 function measureGraph() {
   const rect = curve.getBoundingClientRect();
@@ -202,6 +210,10 @@ function updateGraph() {
 }
 new IntersectionObserver(([entry]) => {
   graphVisible = entry.isIntersecting;
+  if(graphVisible && !waveReady){
+    trace($('#wave'));
+    waveReady=true;
+  }
   updateGraph();
 }).observe(curve);
 const dialogObserver = new MutationObserver(updateGraph);
@@ -223,11 +235,11 @@ function renderProject() {
   if (film.open) film.close();
   const p = projects[index], next = projects[(index+1) % projects.length];
   $('article').innerHTML = `
-    <div class="eyebrow">${p.group} &nbsp; / &nbsp; ${p.date}</div>
+    <div class="eyebrow">${p.groups.join(' · ')} &nbsp; / &nbsp; ${p.date}</div>
     <h2 id="case-title">${p.title}</h2>
     <div class="tags">${p.tools.map(tool => `<span>${tool}</span>`).join('')}</div>
     <div class="result"><strong>${p.result}</strong> ${p.label}</div>
-    ${index === 0 ? `<button data-play>${icon('play')} Watch overview <small>0:30</small></button>` : ''}
+    ${p.id === 'noca-voice' ? `<button data-play>${icon('play')} Watch overview <small>0:30</small></button>` : ''}
     ${p.sections.map(([title,body])=>`<h3>${title}</h3><p>${body}</p>`).join('')}
     <div class="eyebrow next-label">Next project</div>
     <a class="next" href="${projectURL(next)}">${next.title} ${icon('right')}</a>`;
@@ -289,7 +301,8 @@ function trace(canvas, time = 0) {
     ctx.stroke();
   }
 }
-trace($('#wave'));
+let waveReady=!directEntry;
+if(waveReady) trace($('#wave'));
 const scenes = [
   ['01   /   Voice input','Press a shortcut and speak.','NOCA Voice listens on Windows and can run the command after two seconds of silence.'],
   ['02   /   Local transcription','“Switch to LinkedIn and scroll down.”','Whisper turns speech into an editable transcript on my laptop.'],

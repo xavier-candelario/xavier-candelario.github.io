@@ -63,6 +63,7 @@ const tiles=rings.flatMap(({period,offset,logos},ring)=>logos.map(([name,art,siz
 }));
 
 let width,height,playing=false;
+let ready=!directEntry;
 const orbits=[];
 
 // Hand the browser a closed path for each logo. Only a viewport change
@@ -72,8 +73,8 @@ function buildOrbits(){
   const paths=portrait ? [[.421,.422],[.274,.294],[.136,.183]] : [[.443,.408],[.31,.263],[.19,.137]];
   tiles.forEach(({tile,ring,size,seed,period,angle},i)=>{
     const [rx,ry]=paths[ring];
-    const frames=Array.from({length:73},(_,step)=>{
-      const phase=turn*step/72;
+    const frames=Array.from({length:37},(_,step)=>{
+      const phase=turn*step/36;
       const a=angle+phase;
       const wobble=Math.sin(seed+phase*2);
       let x=rx*Math.cos(a),y=ry*Math.sin(a);
@@ -202,7 +203,7 @@ function update(now){
   }
   if(resized || distance!==lastDistance || delta!==0) render(distance);
   lastDistance=distance;
-  rotate(!paused && position>-innerHeight && position<height*.59);
+  rotate(ready && !paused && position>-innerHeight && position<height*.59);
   const moving=position!==distance;
   previous=moving ? now : 0;
   if(moving) queueProjects();
@@ -226,5 +227,24 @@ projectResize.observe(document.querySelector('.hero'));
 projectResize.observe(title.parentElement);
 const modalState=new MutationObserver(refresh);
 for(const dialog of [detail,film]) modalState.observe(dialog,{attributeFilter:['open']});
+if(directEntry){
+  const target=location.hash==='#work' ? work : intro;
+  target.scrollIntoView({behavior:'instant'});
+  // Let the initial layout and raster work settle before starting the clock.
+  Promise.allSettled([document.fonts.ready,...tiles.map(({tile})=>tile.firstChild.decode())])
+    .then(()=>{
+      let last=0, stable=0;
+      const deadline=performance.now()+2000;
+      function begin(now){
+        stable=now-last<40 ? stable+1 : 0;
+        last=now;
+        if(stable<4 && now<deadline) return requestAnimationFrame(begin);
+        ready=true;
+        queueProjects();
+      }
+      requestAnimationFrame(begin);
+    });
+  requestAnimationFrame(()=>requestAnimationFrame(()=>document.documentElement.classList.remove('direct-entry')));
+}
 update(performance.now());
 })();
