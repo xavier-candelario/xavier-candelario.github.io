@@ -226,8 +226,15 @@ h1::selection{background:#1a866d;color:white}
 .tech .windows{font-size:.91em;letter-spacing:-.036em;font-weight:530;gap:.36em}
 .windows span{width:.96em;height:.96em;background:conic-gradient(white 0 0) 0 0/46% 46% space}
 
-/* Reflect the edge of the hero into the warm background of the work section. */
-.daybreak{height:clamp(155px,26svh,350px);position:relative;overflow:hidden;isolation:isolate}
+/* Overlap the reflected sky so fractional device pixels cannot expose
+   the page background. Keep the overall scroll distance unchanged. */
+.daybreak{
+  --overlap:6px;
+  margin-top:calc(-1 * var(--overlap));
+  height:calc(clamp(155px,26svh,350px) + var(--overlap));
+  position:relative;overflow:hidden;isolation:isolate;pointer-events:none;
+  mask-image:linear-gradient(transparent,#000 calc(var(--overlap) - 2px));
+}
 .daybreak .sky{height:var(--hero-height);transform:scaleY(-1)}
 .daybreak:after{
   content:"";position:absolute;inset:0;
